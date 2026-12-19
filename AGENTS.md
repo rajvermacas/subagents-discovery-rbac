@@ -55,6 +55,10 @@ OpenAI-compatible endpoint `https://opencode.ai/inference/go/openai/v1`).
 | Deep agent and all subagents (the app) | `muse-ember-1.1` | high |
 | Code review | `deepseek-v4.1-flash` | high |
 | React UI builder (`ui/` only) | `deepseek-v4.1-flash` | high |
+
+DeepSeek V4.1 Flash is slow; Muse Ember 1.1 is fast. Use Ember for anything
+that needs a quick turnaround (live tests, smoke checks, short probes); keep
+DeepSeek for reviews and larger builds.
 | Live test driver | `muse-ember-1.1` | high |
 
 ## OpenCode CLI
