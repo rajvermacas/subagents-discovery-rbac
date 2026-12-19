@@ -8,17 +8,26 @@ discovers, per user and per message, only the subagents that user may use.
 - **Auth:** local JWT minter (stand-in for Microsoft Entra ID). Tokens carry
   Entra-style claims (`oid`, `roles`). The server's `@auth.authenticate`
   verifies every request; identity comes only from a verified token.
-- **Subagents are user-created and private.** Any user can create one; only its
-  creator can see, run, or call it. Never shared across users.
+- **Access = owner + shared roles.** Any user can create a subagent and always
+  keeps access to it. At creation they may share it with roles; everyone holding
+  one of those roles can use it. There is no separate "built-in" kind: role
+  subagents (HR, Finance, ...) are seeded the same way by a setup script.
+  Visibility filter: `{"$or": [{"owner": me}, {"roles": {"$contains": r}}, ...]}`
+  (`$or` needs 2+ entries; a user with no roles gets the plain owner filter).
 - **A subagent = prompt + model + tools from the tool catalog.** The catalog is a
-  fixed, server-side list of named tools. Users pick tool names; they cannot
-  upload code, and may only pick tools their own roles allow.
+  fixed, server-side list of named tools, each optionally restricted to a role.
+  Users pick tool names; they cannot upload code.
+- **Sharing rules:** a creator may share only with roles they hold. A
+  role-restricted tool requires the creator to hold that role and may be shared
+  only with that same role, so sharing never hands a tool to someone whose roles
+  do not allow it. Only the owner can update, re-share, or delete.
 - **Mode is chosen at creation:** `blocking` (deepagents dict `SubAgent`, runs
   in-process, parent waits) or `async` (deepagents `AsyncSubAgent`, background
   run on the Agent Server, parent gets a task id).
 - **Storage:** each subagent is an Agent Server **Assistant** of one generic
-  `subagent` graph. Config holds the spec; metadata holds `owner` and `mode`.
-  The `assistant_id` lets the owner call the subagent directly (others get 403).
+  `subagent` graph. Config holds the spec; metadata holds `owner`, `roles`, and
+  `mode`. The `assistant_id` lets anyone with access call the subagent directly;
+  everyone else gets 403.
 - **Discovery:** the orchestrator is a graph *factory* the server calls on every
   run. It reads the user from `ServerRuntime`, loads that user's subagents, and
   calls `create_deep_agent`. New subagents work from the next message, with no
@@ -27,8 +36,10 @@ discovers, per user and per message, only the subagents that user may use.
 
 ### Security invariants (test these)
 
-- Another user's subagent is never listed, run, or called directly (403).
-- Creating a subagent never grants a tool the creator's roles do not allow.
+- A subagent you neither own nor share a role with is never listed, run, or
+  called directly (403).
+- Creating or sharing a subagent never gives anyone a tool their roles do not
+  allow, and never shares to a role the creator does not hold.
 - Async calls must forward the user's token and override deepagents' default
   `x-auth-scheme: langsmith` header, so they go through our auth handler and
   not the LangSmith/Studio path.
@@ -76,9 +87,11 @@ Treat findings as input: verify each one against the code before acting on it.
 opencode run --archived --auto \
   -m "opencode-go/muse-ember-1.1#high" \
   "The LangGraph Agent Server for this repo is running at http://127.0.0.1:2024. \
-Mint tokens for two users, then as user A create a blocking subagent, \
-use it through the deep agent, and call it directly by assistant_id. \
-As user B, confirm A's subagent is not listed and a direct call returns 403. \
+Mint tokens for user A (role hr), user B (role hr) and user X (role finance). \
+As A, create a private blocking subagent and one shared with role hr; \
+use both through the deep agent and call them directly by assistant_id. \
+As B, confirm only the hr-shared one is visible and usable. \
+As X, confirm neither is listed and direct calls return 403. \
 Report each step with the HTTP status and the agent's reply."
 ```
 
