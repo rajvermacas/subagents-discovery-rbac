@@ -1,5 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { clearSession, errorDetail, listSubagents, loadSession, saveSession } from "./api";
+import {
+  clearSession,
+  errorDetail,
+  listSubagents,
+  loadSession,
+  saveSession,
+  UNAUTHORIZED_EVENT,
+} from "./api";
 import { ChatView } from "./components/ChatView";
 import { Header, type View } from "./components/Header";
 import { Login } from "./components/Login";
@@ -40,6 +47,19 @@ export default function App() {
     }
     void refreshSubagents();
   }, [session, refreshSubagents]);
+
+  useEffect(() => {
+    function handleUnauthorized() {
+      requestRef.current += 1;
+      setSession(null);
+      setView("chat");
+      setSubagents([]);
+      setSubagentsLoading(false);
+      setSubagentsError(null);
+    }
+    window.addEventListener(UNAUTHORIZED_EVENT, handleUnauthorized);
+    return () => window.removeEventListener(UNAUTHORIZED_EVENT, handleUnauthorized);
+  }, []);
 
   function handleLogin(next: Session) {
     saveSession(next);

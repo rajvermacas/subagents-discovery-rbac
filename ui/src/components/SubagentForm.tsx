@@ -12,6 +12,24 @@ interface SubagentFormProps {
 type FieldKey = "name" | "description" | "systemPrompt" | "model" | "tools" | "roles";
 type FieldErrors = Partial<Record<FieldKey, string>>;
 
+const FIELD_ORDER: FieldKey[] = [
+  "name",
+  "model",
+  "description",
+  "systemPrompt",
+  "tools",
+  "roles",
+];
+
+const FIELD_LABELS: Record<FieldKey, string> = {
+  name: "Name",
+  model: "Model",
+  description: "Description",
+  systemPrompt: "System prompt",
+  tools: "Tools",
+  roles: "Shared roles",
+};
+
 const NAME_PATTERN = /^[a-z][a-z0-9-]{1,40}$/;
 const DEFAULT_MODEL = "muse-ember-1.1";
 
@@ -42,6 +60,7 @@ export function SubagentForm({ session, catalog, subagents, onCreated }: Subagen
   const [serverError, setServerError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [validationAttempt, setValidationAttempt] = useState(0);
 
   const nameRef = useRef<HTMLInputElement | null>(null);
   const descriptionRef = useRef<HTMLInputElement | null>(null);
@@ -51,10 +70,15 @@ export function SubagentForm({ session, catalog, subagents, onCreated }: Subagen
   const rolesFieldsetRef = useRef<HTMLFieldSetElement | null>(null);
   const errorSummaryRef = useRef<HTMLDivElement | null>(null);
   const shouldScrollToErrorRef = useRef(false);
+  const pendingFocusSummaryRef = useRef(false);
 
   useEffect(() => {
     if (Object.keys(fieldErrors).length > 0 && shouldScrollToErrorRef.current) {
       shouldScrollToErrorRef.current = false;
+      if (pendingFocusSummaryRef.current) {
+        pendingFocusSummaryRef.current = false;
+        errorSummaryRef.current?.focus();
+      }
       errorSummaryRef.current?.scrollIntoView({ block: "center" });
     }
   }, [fieldErrors]);
@@ -64,6 +88,7 @@ export function SubagentForm({ session, catalog, subagents, onCreated }: Subagen
   const restrictedRoles = restrictedRolesFor(catalog.tools, selectedTools);
   const restrictedOnly = restrictedRoles.length === 1 ? restrictedRoles[0] : null;
   const shareBlockedMulti = restrictedRoles.length > 1;
+  const orderedErrorFields = FIELD_ORDER.filter((field) => Boolean(fieldErrors[field]));
 
   function clearFeedback(field?: FieldKey) {
     setSuccess(null);
@@ -146,13 +171,24 @@ export function SubagentForm({ session, catalog, subagents, onCreated }: Subagen
     const errors = validate();
     setFieldErrors(errors);
     if (Object.keys(errors).length > 0) {
+      setValidationAttempt((value) => value + 1);
       shouldScrollToErrorRef.current = true;
-      if (errors.name) nameRef.current?.focus();
-      else if (errors.description) descriptionRef.current?.focus();
-      else if (errors.systemPrompt) promptRef.current?.focus();
-      else if (errors.model) modelRef.current?.focus();
-      else if (errors.tools) toolsFieldsetRef.current?.focus();
-      else if (errors.roles) rolesFieldsetRef.current?.focus();
+      pendingFocusSummaryRef.current = false;
+      const controls: Record<FieldKey, HTMLElement | null> = {
+        name: nameRef.current,
+        model: modelRef.current,
+        description: descriptionRef.current,
+        systemPrompt: promptRef.current,
+        tools: toolsFieldsetRef.current,
+        roles: rolesFieldsetRef.current,
+      };
+      const firstField = FIELD_ORDER.find((field) => Boolean(errors[field]));
+      const target = firstField ? controls[firstField] : null;
+      if (target && !(target instanceof HTMLSelectElement && target.disabled)) {
+        target.focus();
+      } else if (firstField) {
+        pendingFocusSummaryRef.current = true;
+      }
       return;
     }
 
@@ -194,9 +230,18 @@ export function SubagentForm({ session, catalog, subagents, onCreated }: Subagen
         </div>
       )}
 
-      {Object.keys(fieldErrors).length > 0 && (
-        <div ref={errorSummaryRef} className="alert alert-error form-error-summary" role="alert">
-          <p>Please fix the highlighted fields before creating the subagent.</p>
+      {orderedErrorFields.length > 0 && (
+        <div
+          key={validationAttempt}
+          ref={errorSummaryRef}
+          className="alert alert-error form-error-summary"
+          role="alert"
+          tabIndex={-1}
+        >
+          <p>
+            Please fix the highlighted {orderedErrorFields.length === 1 ? "field" : "fields"}:{" "}
+            {orderedErrorFields.map((field) => FIELD_LABELS[field]).join(", ")}.
+          </p>
         </div>
       )}
 
@@ -323,6 +368,7 @@ export function SubagentForm({ session, catalog, subagents, onCreated }: Subagen
           ref={toolsFieldsetRef}
           className="field field-wide"
           tabIndex={-1}
+          aria-invalid={Boolean(fieldErrors.tools)}
           aria-describedby={fieldErrors.tools ? "sub-tools-error" : undefined}
         >
           <legend>Tools</legend>
@@ -380,6 +426,7 @@ export function SubagentForm({ session, catalog, subagents, onCreated }: Subagen
           ref={rolesFieldsetRef}
           className="field"
           tabIndex={-1}
+          aria-invalid={Boolean(fieldErrors.roles)}
           aria-describedby={
             fieldErrors.roles ? "sub-roles-hint sub-roles-error" : "sub-roles-hint"
           }

@@ -47,6 +47,14 @@ export function SubagentTable({
     }
   }, [deletingId, notice, subagents]);
 
+  useEffect(() => {
+    if (deletingId !== null) return;
+    const restoreId = restoreDeleteIdRef.current;
+    if (!restoreId) return;
+    restoreDeleteIdRef.current = null;
+    deleteButtonRefs.current[restoreId]?.focus();
+  }, [deletingId]);
+
   function cancelConfirm(assistantId: string) {
     restoreDeleteIdRef.current = assistantId;
     setConfirmingId(null);
@@ -64,6 +72,7 @@ export function SubagentTable({
       await onRefresh();
     } catch (err) {
       setActionError(errorDetail(err));
+      restoreDeleteIdRef.current = subagent.assistantId;
     } finally {
       setDeletingId(null);
     }

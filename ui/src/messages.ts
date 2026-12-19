@@ -43,6 +43,19 @@ export function truncateThreadTitle(text: string, maxLength = 40): string {
   return `${normalized.slice(0, maxLength).trimEnd()}…`;
 }
 
+/** Parse an ISO timestamp for ordering/merges; invalid values sort last. */
+export function timestampMs(value: string): number {
+  const parsed = Date.parse(value);
+  return Number.isNaN(parsed) ? Number.NEGATIVE_INFINITY : parsed;
+}
+
+export function compareTimestampsDesc(a: string, b: string): number {
+  const aMs = timestampMs(a);
+  const bMs = timestampMs(b);
+  if (aMs === bMs) return 0;
+  return bMs > aMs ? 1 : -1;
+}
+
 function safeStringify(value: unknown): string {
   try {
     return JSON.stringify(value, null, 2) ?? String(value);
@@ -51,14 +64,41 @@ function safeStringify(value: unknown): string {
   }
 }
 
+/** Extract readable error text from string or structured error payloads. */
+function errorToText(value: unknown): string {
+  if (typeof value === "string") return value.trim();
+  if (value == null) return "";
+  if (typeof value === "number" || typeof value === "boolean") return String(value);
+  if (isRec(value)) {
+    for (const key of ["detail", "message", "text", "error", "msg"]) {
+      const inner = value[key];
+      if (inner != null) {
+        const text = errorToText(inner);
+        if (text) return text;
+      }
+    }
+    return safeStringify(value);
+  }
+  if (Array.isArray(value)) {
+    const text = contentToText(value).trim();
+    return text || safeStringify(value);
+  }
+  return String(value);
+}
+
 function contentToDisplay(content: unknown): string {
   if (typeof content === "string") return content;
   if (content == null) return "";
-  if (isRec(content)) return safeStringify(content);
+  if (isRec(content)) {
+    if (content.type === "reasoning") return "";
+    return safeStringify(content);
+  }
   if (Array.isArray(content)) {
     const text = contentToText(content);
     if (text) return text;
-    return safeStringify(content);
+    const visible = content.filter((part) => !(isRec(part) && part.type === "reasoning"));
+    if (visible.length === 0) return "";
+    return safeStringify(visible);
   }
   return String(content);
 }
@@ -268,13 +308,16 @@ function applyUpdates(acc: StreamAccumulator, data: unknown): void {
     if (node === "__error__" || node === "error") {
       if (typeof value === "string" && value) acc.error = value;
       else if (isRec(value)) {
-        const detail = contentToText(value.detail ?? value.message);
+        const detail = errorToText(value.detail) || errorToText(value.message);
         if (detail) acc.error = detail;
       }
       continue;
     }
     if (!isRec(value)) continue;
-    if (typeof value.__error__ === "string" && value.__error__) acc.error = value.__error__;
+    if (value.__error__ != null) {
+      const detail = errorToText(value.__error__);
+      if (detail) acc.error = detail;
+    }
 
     const messages: Rec[] = [];
     if (Array.isArray(value.messages)) {
@@ -295,14 +338,10 @@ function applyStreamError(acc: StreamAccumulator, data: unknown): void {
   if (typeof data === "string") {
     detail = data;
   } else if (isRec(data)) {
-    const rawError = data.error;
-    const errorText = isRec(rawError)
-      ? contentToText(rawError.detail) || contentToText(rawError.message) || safeStringify(rawError)
-      : contentToText(rawError);
     detail =
-      contentToText(data.detail) ||
-      contentToText(data.message) ||
-      errorText ||
+      errorToText(data.detail) ||
+      errorToText(data.message) ||
+      errorToText(data.error) ||
       safeStringify(data);
   }
   acc.error = detail || "The run failed.";

@@ -1,5 +1,5 @@
 import { Client, type Assistant, type Thread } from "@langchain/langgraph-sdk";
-import { contentToText, historyToMessages, truncateThreadTitle } from "./messages";
+import { compareTimestampsDesc, contentToText, historyToMessages, truncateThreadTitle } from "./messages";
 import type {
   Catalog,
   CatalogTool,
@@ -31,10 +31,26 @@ function apiBase(): string {
   return `${window.location.origin}/api`;
 }
 
+export const UNAUTHORIZED_EVENT = "subagent-rbac:unauthorized";
+
+function notifyUnauthorized(): void {
+  clearSession();
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new Event(UNAUTHORIZED_EVENT));
+  }
+}
+
 function getClient(token: string): Client {
   return new Client({
     apiUrl: apiBase(),
     defaultHeaders: { Authorization: `Bearer ${token}` },
+    callerOptions: {
+      fetch: async (...args: Parameters<typeof fetch>) => {
+        const response = await fetch(...args);
+        if (response.status === 401) notifyUnauthorized();
+        return response;
+      },
+    },
   });
 }
 
@@ -166,6 +182,7 @@ async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
     const message = error instanceof Error ? error.message : String(error);
     throw new Error(`Network request to ${path} failed: ${message}`);
   }
+  if (response.status === 401) notifyUnauthorized();
 
   const text = await response.text();
   let parsed: unknown;
@@ -344,18 +361,34 @@ function toThreadSummary(thread: Thread): ThreadSummary {
 
 export async function listThreads(token: string): Promise<ThreadSummary[]> {
   const client = getClient(token);
-  const threads = await client.threads.search({ limit: 50 });
-  return threads
-    .map(toThreadSummary)
-    // Async subagent tasks create their own threads (no `target`); those are
-    // internal to the deep agent, not user conversations.
-    .filter((t) => t.target !== "")
-    .sort((a, b) => (b.updatedAt || "").localeCompare(a.updatedAt || ""));
+  const pageSize = 50;
+  const maxPages = 10;
+  const visible: ThreadSummary[] = [];
+  for (let pageIndex = 0; pageIndex < maxPages; pageIndex += 1) {
+    const page = await client.threads.search({
+      limit: pageSize,
+      offset: pageIndex * pageSize,
+    });
+    for (const thread of page) {
+      const summary = toThreadSummary(thread);
+      // Async subagent tasks create their own threads (no `target`); those
+      // are internal to the deep agent, not user conversations.
+      if (summary.target !== "") visible.push(summary);
+    }
+    if (page.length < pageSize || visible.length >= pageSize) break;
+  }
+  return visible
+    .sort((a, b) => compareTimestampsDesc(a.updatedAt, b.updatedAt))
+    .slice(0, pageSize);
 }
 
-export async function createThread(token: string, target: string): Promise<ThreadSummary> {
+export async function createThread(
+  token: string,
+  target: string,
+  signal?: AbortSignal,
+): Promise<ThreadSummary> {
   const client = getClient(token);
-  const thread = await client.threads.create({ metadata: { target } });
+  const thread = await client.threads.create({ metadata: { target }, signal });
   return toThreadSummary(thread);
 }
 

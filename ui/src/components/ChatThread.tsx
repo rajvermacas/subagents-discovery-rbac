@@ -122,20 +122,20 @@ export function ChatThread({
       );
     };
 
+    const controller = new AbortController();
+    abortRef.current = controller;
     let activeThreadId = threadId;
     try {
       if (!activeThreadId) {
-        const created = await createThread(session.token, target);
+        const created = await createThread(session.token, target, controller.signal);
         activeThreadId = created.id;
         if (!mountedRef.current) return;
         setThreadId(activeThreadId);
         onThreadCreated(created);
       }
       if (!mountedRef.current) return;
-      if (isFirstMessage) onThreadActivity(activeThreadId, content);
+      onThreadActivity(activeThreadId, isFirstMessage ? content : undefined);
 
-      const controller = new AbortController();
-      abortRef.current = controller;
       for await (const chunk of streamReply(
         session.token,
         activeThreadId,
@@ -147,7 +147,6 @@ export function ChatThread({
         if (!mountedRef.current) break;
         updateAssistant(true);
       }
-      if (mountedRef.current) onThreadActivity(activeThreadId);
     } catch (err) {
       if (!isAbortError(err)) {
         acc.error = errorDetail(err);

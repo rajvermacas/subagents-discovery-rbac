@@ -53,7 +53,11 @@ the UI never filters for security, only for convenience.
 
 ### Chat
 
-- **Threads:** `client.threads.create()`, `client.threads.search({ limit: 50 })`
+- **Threads:** `client.threads.create({ metadata: { target } })`, where `target`
+  is `"orchestrator"` or a subagent's `assistant_id`; `client.threads.search(...)`.
+  Threads without `metadata.target` are internal (async subagent tasks create
+  them); clients hide them, so page through search results before applying a
+  display limit.
   (returns only the caller's threads), `client.threads.getState(threadId)` for history.
 - **Talk to the deep agent:** assistant id `"orchestrator"`.
 - **Talk to a subagent directly:** its `assistant_id`.

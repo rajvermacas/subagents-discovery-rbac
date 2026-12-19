@@ -53,6 +53,27 @@ test("finance_ledger_query is disabled for alice and shows the reason", async ({
   await expect(page.getByText(/Disabled: requires role "finance"/i)).toBeVisible();
 });
 
+test("a 401 response clears the stored session and returns to the login screen", async ({
+  page,
+}) => {
+  await login(page, "Alice");
+  await page.evaluate(() => {
+    const key = "subagent-rbac-session";
+    const raw = window.sessionStorage.getItem(key);
+    if (!raw) throw new Error("Expected a stored session");
+    const session = JSON.parse(raw) as { token: string; user: unknown };
+    session.token = "invalid.token.value";
+    window.sessionStorage.setItem(key, JSON.stringify(session));
+  });
+
+  await page.reload();
+
+  await expect(page.getByRole("button", { name: /^Sign in as Alice\b/i })).toBeVisible();
+  await expect
+    .poll(() => page.evaluate(() => window.sessionStorage.getItem("subagent-rbac-session")))
+    .toBeNull();
+});
+
 test("subagent validation error summary scrolls into view and focuses the invalid field", async ({
   page,
 }) => {
@@ -71,7 +92,7 @@ test("subagent validation error summary scrolls into view and focuses the invali
 
   const summary = page
     .getByRole("alert")
-    .filter({ hasText: "Please fix the highlighted fields before creating the subagent." });
+    .filter({ hasText: "Please fix the highlighted" });
   await expect(summary).toBeVisible();
   await expect(summary).toBeInViewport();
   await expect(name).toBeFocused();

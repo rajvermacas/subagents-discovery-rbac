@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { errorDetail, listThreads } from "../api";
-import { truncateThreadTitle } from "../messages";
+import { compareTimestampsDesc, truncateThreadTitle } from "../messages";
 import type { Session, Subagent, ThreadSummary } from "../types";
 import { ChatThread } from "./ChatThread";
 import { TargetPicker } from "./TargetPicker";
@@ -25,7 +25,22 @@ function targetLabelFor(target: string, subagents: Subagent[]): string {
 }
 
 function sortThreads(list: ThreadSummary[]): ThreadSummary[] {
-  return [...list].sort((a, b) => (b.updatedAt || "").localeCompare(a.updatedAt || ""));
+  return [...list].sort((a, b) => compareTimestampsDesc(a.updatedAt, b.updatedAt));
+}
+
+interface ThreadOverlay {
+  seq: number;
+  createdThread?: ThreadSummary;
+  patch?: { updatedAt?: string; title?: string };
+}
+
+function applyPatch(thread: ThreadSummary, patch?: ThreadOverlay["patch"]): ThreadSummary {
+  if (!patch) return thread;
+  return {
+    ...thread,
+    updatedAt: patch.updatedAt ?? thread.updatedAt,
+    title: patch.title ?? thread.title,
+  };
 }
 
 export function ChatView({
@@ -44,24 +59,32 @@ export function ChatView({
   const [conversation, setConversation] = useState<Conversation | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
   const nextKeyRef = useRef(0);
+  const mutationSeqRef = useRef(0);
+  const threadOverlayRef = useRef<Map<string, ThreadOverlay>>(new Map());
 
   useEffect(() => {
     let cancelled = false;
     setThreadsLoading(true);
     setThreadsError(null);
+    const requestSeq = mutationSeqRef.current;
     listThreads(session.token)
       .then((list) => {
         if (cancelled) return;
-        setThreads((prev) => {
-          const merged = new Map(list.map((thread) => [thread.id, thread]));
-          for (const local of prev) {
-            const fetched = merged.get(local.id);
-            if (!fetched || (local.updatedAt || "") > (fetched.updatedAt || "")) {
-              merged.set(local.id, local);
-            }
+        const overlay = threadOverlayRef.current;
+        threadOverlayRef.current = new Map();
+        const merged = new Map(list.map((thread) => [thread.id, thread]));
+        for (const [id, local] of overlay) {
+          if (local.seq <= requestSeq) continue;
+          const fetched = merged.get(id);
+          if (fetched) {
+            merged.set(id, applyPatch(local.createdThread ?? fetched, local.patch));
+          } else if (local.createdThread) {
+            // Only threads created locally while this fetch was in flight are
+            // preserved; server omissions (deletes/evictions) stay removed.
+            merged.set(id, applyPatch(local.createdThread, local.patch));
           }
-          return sortThreads(Array.from(merged.values()));
-        });
+        }
+        setThreads(sortThreads(Array.from(merged.values())));
       })
       .catch((err: unknown) => {
         if (!cancelled) setThreadsError(errorDetail(err));
@@ -100,16 +123,38 @@ export function ChatView({
   }
 
   function handleThreadCreated(thread: ThreadSummary) {
-    setThreads((prev) => sortThreads([thread, ...prev.filter((item) => item.id !== thread.id)]));
+    const seq = mutationSeqRef.current + 1;
+    mutationSeqRef.current = seq;
+    const prev = threadOverlayRef.current.get(thread.id);
+    threadOverlayRef.current.set(thread.id, {
+      seq,
+      createdThread: thread,
+      patch: prev?.patch,
+    });
+    setThreads((prevThreads) =>
+      sortThreads([thread, ...prevThreads.filter((item) => item.id !== thread.id)]),
+    );
     setActiveThreadId(thread.id);
   }
 
   function handleThreadActivity(threadId: string, firstMessage?: string) {
     const now = new Date().toISOString();
     const firstTitle = firstMessage ? truncateThreadTitle(firstMessage) : "";
-    setThreads((prev) =>
+    const seq = mutationSeqRef.current + 1;
+    mutationSeqRef.current = seq;
+    const prev = threadOverlayRef.current.get(threadId);
+    threadOverlayRef.current.set(threadId, {
+      seq,
+      createdThread: prev?.createdThread,
+      patch: {
+        ...prev?.patch,
+        updatedAt: now,
+        ...(firstTitle ? { title: firstTitle } : {}),
+      },
+    });
+    setThreads((prevThreads) =>
       sortThreads(
-        prev.map((item) =>
+        prevThreads.map((item) =>
           item.id === threadId
             ? { ...item, updatedAt: now, title: firstTitle || item.title }
             : item,
