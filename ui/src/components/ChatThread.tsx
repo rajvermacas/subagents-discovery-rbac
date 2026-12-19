@@ -15,7 +15,7 @@ interface ChatThreadProps {
   targetLabel: string;
   initialThreadId: string | null;
   onThreadCreated: (thread: ThreadSummary) => void;
-  onThreadActivity: (threadId: string) => void;
+  onThreadActivity: (threadId: string, firstMessage?: string) => void;
 }
 
 function isAbortError(error: unknown): boolean {
@@ -90,6 +90,7 @@ export function ChatThread({
     const content = input.trim();
     if (!content || sending || !hasTarget) return;
 
+    const isFirstMessage = messages.length === 0;
     setInput("");
     setSending(true);
 
@@ -131,6 +132,7 @@ export function ChatThread({
         onThreadCreated(created);
       }
       if (!mountedRef.current) return;
+      if (isFirstMessage) onThreadActivity(activeThreadId, content);
 
       const controller = new AbortController();
       abortRef.current = controller;

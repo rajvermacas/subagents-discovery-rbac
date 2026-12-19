@@ -82,9 +82,12 @@ export function ThreadSidebar({
                     aria-current={active ? "true" : undefined}
                     onClick={() => onSelect(thread)}
                   >
-                    <span className="thread-target">{label}</span>
+                    <span className="thread-title">
+                      {thread.title || thread.id.slice(-6)}
+                    </span>
                     <span className="thread-meta">
-                      {time || "—"} · {thread.id.slice(0, 8)}
+                      {label}
+                      {time ? ` · ${time}` : ""}
                     </span>
                   </button>
                 </li>

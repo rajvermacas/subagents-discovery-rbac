@@ -225,6 +225,10 @@ h3 {
   color: #7a271a;
 }
 
+.form-error-summary {
+  scroll-margin-top: 96px;
+}
+
 .alert-success {
   background: var(--success-soft);
   border-color: var(--success-border);
@@ -535,10 +539,14 @@ h3 {
   border-color: #c7d2fe;
 }
 
-.thread-target {
+.thread-title {
   font-size: 14px;
   font-weight: 600;
   overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 
 .thread-meta {
@@ -759,6 +767,95 @@ h3 {
 .message-text {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+
+.message-markdown {
+  white-space: normal;
+}
+
+.message-markdown > :first-child {
+  margin-top: 0;
+}
+
+.message-markdown > :last-child {
+  margin-bottom: 0;
+}
+
+.message-markdown p {
+  margin: 0.5em 0;
+}
+
+.message-markdown ul,
+.message-markdown ol {
+  margin: 0.5em 0;
+  padding-left: 1.4em;
+}
+
+.message-markdown li {
+  margin: 0.2em 0;
+}
+
+.message-markdown h1,
+.message-markdown h2,
+.message-markdown h3,
+.message-markdown h4 {
+  margin: 0.7em 0 0.35em;
+  font-size: 1.05em;
+  line-height: 1.3;
+}
+
+.message-markdown code {
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: #e9eef6;
+  font-family: var(--mono);
+  font-size: 0.9em;
+}
+
+.message-markdown pre {
+  margin: 0.6em 0;
+  padding: 10px 12px;
+  overflow-x: auto;
+  border: 1px solid var(--border-soft);
+  border-radius: 8px;
+  background: var(--surface);
+}
+
+.message-markdown pre code {
+  padding: 0;
+  background: transparent;
+  font-size: 12px;
+  white-space: pre;
+}
+
+.message-markdown blockquote {
+  margin: 0.6em 0;
+  padding-left: 12px;
+  border-left: 3px solid var(--border);
+  color: var(--muted);
+}
+
+.message-markdown a {
+  color: var(--accent-strong);
+}
+
+.message-markdown table {
+  margin: 0.6em 0;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.message-markdown th,
+.message-markdown td {
+  padding: 5px 8px;
+  border: 1px solid var(--border);
+  text-align: left;
+}
+
+.message-markdown hr {
+  margin: 0.8em 0;
+  border: 0;
+  border-top: 1px solid var(--border);
 }
 
 .thinking {

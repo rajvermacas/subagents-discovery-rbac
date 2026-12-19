@@ -1,5 +1,5 @@
 import { Client, type Assistant, type Thread } from "@langchain/langgraph-sdk";
-import { historyToMessages } from "./messages";
+import { contentToText, historyToMessages, truncateThreadTitle } from "./messages";
 import type {
   Catalog,
   CatalogTool,
@@ -318,11 +318,25 @@ export async function deleteSubagent(token: string, assistantId: string): Promis
 /* Threads and runs                                                           */
 /* -------------------------------------------------------------------------- */
 
+function firstUserMessageText(values: unknown): string {
+  if (!isRec(values) || !Array.isArray(values.messages)) return "";
+  for (const raw of values.messages) {
+    if (!isRec(raw)) continue;
+    const kind = String(raw.type ?? raw.role ?? "").toLowerCase();
+    if (kind === "human" || kind === "user") {
+      const text = contentToText(raw.content).replace(/\s+/g, " ").trim();
+      if (text) return text;
+    }
+  }
+  return "";
+}
+
 function toThreadSummary(thread: Thread): ThreadSummary {
   const metadata = isRec(thread.metadata) ? thread.metadata : {};
   return {
     id: thread.thread_id,
     target: asString(metadata.target),
+    title: truncateThreadTitle(firstUserMessageText(thread.values)) || thread.thread_id.slice(-6),
     createdAt: thread.created_at,
     updatedAt: thread.updated_at,
   };

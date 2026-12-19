@@ -1,3 +1,4 @@
+import ReactMarkdown from "react-markdown";
 import type { UIMessage } from "../types";
 import { ToolCallCard } from "./ToolCallCard";
 
@@ -27,7 +28,11 @@ export function MessageBubble({ message, targetLabel }: MessageBubbleProps) {
         {message.streaming ? " · replying…" : ""}
       </div>
       <div className="bubble bubble-assistant">
-        {hasContent && <div className="message-text">{message.content}</div>}
+        {hasContent && (
+          <div className="message-text message-markdown">
+            <ReactMarkdown>{message.content}</ReactMarkdown>
+          </div>
+        )}
 
         {message.streaming && !hasContent && !hasTools && !hasError && (
           <p className="thinking">Thinking…</p>

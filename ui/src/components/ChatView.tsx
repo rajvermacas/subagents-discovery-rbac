@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { errorDetail, listThreads } from "../api";
+import { truncateThreadTitle } from "../messages";
 import type { Session, Subagent, ThreadSummary } from "../types";
 import { ChatThread } from "./ChatThread";
 import { TargetPicker } from "./TargetPicker";
@@ -103,11 +104,16 @@ export function ChatView({
     setActiveThreadId(thread.id);
   }
 
-  function handleThreadActivity(threadId: string) {
+  function handleThreadActivity(threadId: string, firstMessage?: string) {
     const now = new Date().toISOString();
+    const firstTitle = firstMessage ? truncateThreadTitle(firstMessage) : "";
     setThreads((prev) =>
       sortThreads(
-        prev.map((item) => (item.id === threadId ? { ...item, updatedAt: now } : item)),
+        prev.map((item) =>
+          item.id === threadId
+            ? { ...item, updatedAt: now, title: firstTitle || item.title }
+            : item,
+        ),
       ),
     );
   }

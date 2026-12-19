@@ -47,6 +47,7 @@ export interface CreateSubagentInput {
 export interface ThreadSummary {
   id: string;
   target: string;
+  title: string;
   createdAt: string;
   updatedAt: string;
 }

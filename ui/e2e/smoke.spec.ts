@@ -53,6 +53,30 @@ test("finance_ledger_query is disabled for alice and shows the reason", async ({
   await expect(page.getByText(/Disabled: requires role "finance"/i)).toBeVisible();
 });
 
+test("subagent validation error summary scrolls into view and focuses the invalid field", async ({
+  page,
+}) => {
+  await login(page, "Alice");
+  await goToSubagents(page);
+  await waitSubagentsLoaded(page);
+
+  const name = page.getByRole("textbox", { name: "Name" });
+  await name.fill("Bad Name");
+  await page.getByRole("textbox", { name: "Description" }).fill("Invalid name test");
+  await page.getByRole("textbox", { name: "System prompt" }).fill("Be brief.");
+
+  const submit = page.getByRole("button", { name: "Create subagent" });
+  await submit.scrollIntoViewIfNeeded();
+  await submit.click();
+
+  const summary = page
+    .getByRole("alert")
+    .filter({ hasText: "Please fix the highlighted fields before creating the subagent." });
+  await expect(summary).toBeVisible();
+  await expect(summary).toBeInViewport();
+  await expect(name).toBeFocused();
+});
+
 test("xavier does not see alice's hr-shared subagent", async ({ page }) => {
   const name = uniqueName("e2e-hr");
   await login(page, "Alice");
@@ -124,6 +148,13 @@ test("chat with a new calculator subagent answers 84", async ({ page }) => {
       timeout: 120_000,
     });
     await expect(reply).toContainText("84");
+    await expect(
+      page
+        .getByRole("complementary", { name: "Chat threads" })
+        .getByRole("button", {
+          name: new RegExp(`What is 12\\*7\\?.*${escapeRegExp(name)}`),
+        }),
+    ).toBeVisible();
   } finally {
     await ensureLoggedOut(page);
     await login(page, "Alice");

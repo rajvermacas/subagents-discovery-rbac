@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { createSubagent, errorDetail } from "../api";
 import type { Catalog, CatalogTool, Session, Subagent, SubagentMode } from "../types";
 
@@ -49,6 +49,15 @@ export function SubagentForm({ session, catalog, subagents, onCreated }: Subagen
   const modelRef = useRef<HTMLSelectElement | null>(null);
   const toolsFieldsetRef = useRef<HTMLFieldSetElement | null>(null);
   const rolesFieldsetRef = useRef<HTMLFieldSetElement | null>(null);
+  const errorSummaryRef = useRef<HTMLDivElement | null>(null);
+  const shouldScrollToErrorRef = useRef(false);
+
+  useEffect(() => {
+    if (Object.keys(fieldErrors).length > 0 && shouldScrollToErrorRef.current) {
+      shouldScrollToErrorRef.current = false;
+      errorSummaryRef.current?.scrollIntoView({ block: "center" });
+    }
+  }, [fieldErrors]);
 
   const userRoles = Array.from(new Set(session.user.roles));
   const userRoleSet = new Set(userRoles);
@@ -137,6 +146,7 @@ export function SubagentForm({ session, catalog, subagents, onCreated }: Subagen
     const errors = validate();
     setFieldErrors(errors);
     if (Object.keys(errors).length > 0) {
+      shouldScrollToErrorRef.current = true;
       if (errors.name) nameRef.current?.focus();
       else if (errors.description) descriptionRef.current?.focus();
       else if (errors.systemPrompt) promptRef.current?.focus();
@@ -185,7 +195,7 @@ export function SubagentForm({ session, catalog, subagents, onCreated }: Subagen
       )}
 
       {Object.keys(fieldErrors).length > 0 && (
-        <div className="alert alert-error" role="alert">
+        <div ref={errorSummaryRef} className="alert alert-error form-error-summary" role="alert">
           <p>Please fix the highlighted fields before creating the subagent.</p>
         </div>
       )}

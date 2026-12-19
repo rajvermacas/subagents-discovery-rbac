@@ -35,6 +35,14 @@ export function contentToText(content: unknown): string {
   return String(content);
 }
 
+/** Build a compact sidebar title from the first user message. */
+export function truncateThreadTitle(text: string, maxLength = 40): string {
+  const normalized = text.replace(/\s+/g, " ").trim();
+  if (!normalized) return "";
+  if (normalized.length <= maxLength) return normalized;
+  return `${normalized.slice(0, maxLength).trimEnd()}…`;
+}
+
 function safeStringify(value: unknown): string {
   try {
     return JSON.stringify(value, null, 2) ?? String(value);
