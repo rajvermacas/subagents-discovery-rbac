@@ -15,6 +15,7 @@ interface ChatThreadProps {
   targetLabel: string;
   initialThreadId: string | null;
   onThreadCreated: (thread: ThreadSummary) => void;
+  onThreadActivity: (threadId: string) => void;
 }
 
 function isAbortError(error: unknown): boolean {
@@ -31,6 +32,7 @@ export function ChatThread({
   targetLabel,
   initialThreadId,
   onThreadCreated,
+  onThreadActivity,
 }: ChatThreadProps) {
   const [threadId, setThreadId] = useState<string | null>(initialThreadId);
   const [messages, setMessages] = useState<UIMessage[]>([]);
@@ -124,9 +126,9 @@ export function ChatThread({
       if (!activeThreadId) {
         const created = await createThread(session.token, target);
         activeThreadId = created.id;
-        onThreadCreated(created);
         if (!mountedRef.current) return;
         setThreadId(activeThreadId);
+        onThreadCreated(created);
       }
       if (!mountedRef.current) return;
 
@@ -143,6 +145,7 @@ export function ChatThread({
         if (!mountedRef.current) break;
         updateAssistant(true);
       }
+      if (mountedRef.current) onThreadActivity(activeThreadId);
     } catch (err) {
       if (!isAbortError(err)) {
         acc.error = errorDetail(err);

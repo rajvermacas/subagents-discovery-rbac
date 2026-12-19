@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { deleteSubagent, errorDetail } from "../api";
 import type { Session, Subagent } from "../types";
 
@@ -22,6 +22,36 @@ export function SubagentTable({
   const [actionError, setActionError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
+  const headingRef = useRef<HTMLHeadingElement | null>(null);
+  const deleteButtonRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+  const confirmButtonRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+  const restoreDeleteIdRef = useRef<string | null>(null);
+  const focusHeadingAfterDeleteRef = useRef(false);
+
+  useEffect(() => {
+    if (confirmingId) {
+      confirmButtonRefs.current[confirmingId]?.focus();
+      return;
+    }
+    const restoreId = restoreDeleteIdRef.current;
+    restoreDeleteIdRef.current = null;
+    if (restoreId) {
+      deleteButtonRefs.current[restoreId]?.focus();
+    }
+  }, [confirmingId]);
+
+  useEffect(() => {
+    if (deletingId === null && focusHeadingAfterDeleteRef.current) {
+      focusHeadingAfterDeleteRef.current = false;
+      headingRef.current?.focus();
+    }
+  }, [deletingId, notice, subagents]);
+
+  function cancelConfirm(assistantId: string) {
+    restoreDeleteIdRef.current = assistantId;
+    setConfirmingId(null);
+  }
+
   async function handleDelete(subagent: Subagent) {
     setConfirmingId(null);
     setDeletingId(subagent.assistantId);
@@ -30,6 +60,7 @@ export function SubagentTable({
     try {
       await deleteSubagent(session.token, subagent.assistantId);
       setNotice(`Deleted subagent "${subagent.name}".`);
+      focusHeadingAfterDeleteRef.current = true;
       await onRefresh();
     } catch (err) {
       setActionError(errorDetail(err));
@@ -42,7 +73,9 @@ export function SubagentTable({
     <section className="card" aria-labelledby="subagent-list-heading">
       <div className="section-heading">
         <div>
-          <h3 id="subagent-list-heading">Visible subagents</h3>
+          <h3 id="subagent-list-heading" ref={headingRef} tabIndex={-1}>
+            Visible subagents
+          </h3>
           <p className="muted small">
             Subagents you own or that are shared with one of your roles.
           </p>
@@ -164,6 +197,9 @@ export function SubagentTable({
                         <div className="confirm-row">
                           <span className="small">Delete this subagent?</span>
                           <button
+                            ref={(element) => {
+                              confirmButtonRefs.current[subagent.assistantId] = element;
+                            }}
                             type="button"
                             className="btn btn-danger btn-small"
                             onClick={() => void handleDelete(subagent)}
@@ -174,7 +210,7 @@ export function SubagentTable({
                           <button
                             type="button"
                             className="btn btn-small"
-                            onClick={() => setConfirmingId(null)}
+                            onClick={() => cancelConfirm(subagent.assistantId)}
                             disabled={deletingId !== null}
                           >
                             Cancel
@@ -182,9 +218,13 @@ export function SubagentTable({
                         </div>
                       ) : (
                         <button
+                          ref={(element) => {
+                            deleteButtonRefs.current[subagent.assistantId] = element;
+                          }}
                           type="button"
                           className="btn btn-danger-outline btn-small"
                           onClick={() => {
+                            restoreDeleteIdRef.current = null;
                             setConfirmingId(subagent.assistantId);
                             setActionError(null);
                             setNotice(null);

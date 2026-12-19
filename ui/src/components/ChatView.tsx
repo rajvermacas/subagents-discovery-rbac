@@ -23,6 +23,10 @@ function targetLabelFor(target: string, subagents: Subagent[]): string {
   return subagents.find((s) => s.assistantId === target)?.name ?? target;
 }
 
+function sortThreads(list: ThreadSummary[]): ThreadSummary[] {
+  return [...list].sort((a, b) => (b.updatedAt || "").localeCompare(a.updatedAt || ""));
+}
+
 export function ChatView({
   session,
   subagents,
@@ -46,7 +50,17 @@ export function ChatView({
     setThreadsError(null);
     listThreads(session.token)
       .then((list) => {
-        if (!cancelled) setThreads(list);
+        if (cancelled) return;
+        setThreads((prev) => {
+          const merged = new Map(list.map((thread) => [thread.id, thread]));
+          for (const local of prev) {
+            const fetched = merged.get(local.id);
+            if (!fetched || (local.updatedAt || "") > (fetched.updatedAt || "")) {
+              merged.set(local.id, local);
+            }
+          }
+          return sortThreads(Array.from(merged.values()));
+        });
       })
       .catch((err: unknown) => {
         if (!cancelled) setThreadsError(errorDetail(err));
@@ -85,8 +99,17 @@ export function ChatView({
   }
 
   function handleThreadCreated(thread: ThreadSummary) {
-    setThreads((prev) => [thread, ...prev.filter((item) => item.id !== thread.id)]);
+    setThreads((prev) => sortThreads([thread, ...prev.filter((item) => item.id !== thread.id)]));
     setActiveThreadId(thread.id);
+  }
+
+  function handleThreadActivity(threadId: string) {
+    const now = new Date().toISOString();
+    setThreads((prev) =>
+      sortThreads(
+        prev.map((item) => (item.id === threadId ? { ...item, updatedAt: now } : item)),
+      ),
+    );
   }
 
   return (
@@ -120,6 +143,7 @@ export function ChatView({
             targetLabel={targetLabelFor(conversation.target, subagents)}
             initialThreadId={conversation.kind === "thread" ? conversation.threadId : null}
             onThreadCreated={handleThreadCreated}
+            onThreadActivity={handleThreadActivity}
           />
         ) : (
           <div className="empty-state">

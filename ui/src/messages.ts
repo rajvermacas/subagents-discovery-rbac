@@ -21,17 +21,16 @@ export function contentToText(content: unknown): string {
     return content
       .map((part) => {
         if (typeof part === "string") return part;
-        if (isRec(part)) {
-          if (typeof part.text === "string") return part.text;
-          if (typeof part.content === "string") return part.content;
+        if (isRec(part) && part.type === "text" && typeof part.text === "string") {
+          return part.text;
         }
         return "";
       })
       .join("");
   }
   if (isRec(content)) {
-    if (typeof content.text === "string") return content.text;
-    if (typeof content.content === "string") return content.content;
+    if (content.type === "text" && typeof content.text === "string") return content.text;
+    return "";
   }
   return String(content);
 }

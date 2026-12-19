@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { createSubagent, errorDetail } from "../api";
 import type { Catalog, CatalogTool, Session, Subagent, SubagentMode } from "../types";
 
@@ -42,6 +42,13 @@ export function SubagentForm({ session, catalog, subagents, onCreated }: Subagen
   const [serverError, setServerError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+
+  const nameRef = useRef<HTMLInputElement | null>(null);
+  const descriptionRef = useRef<HTMLInputElement | null>(null);
+  const promptRef = useRef<HTMLTextAreaElement | null>(null);
+  const modelRef = useRef<HTMLSelectElement | null>(null);
+  const toolsFieldsetRef = useRef<HTMLFieldSetElement | null>(null);
+  const rolesFieldsetRef = useRef<HTMLFieldSetElement | null>(null);
 
   const userRoles = Array.from(new Set(session.user.roles));
   const userRoleSet = new Set(userRoles);
@@ -129,7 +136,15 @@ export function SubagentForm({ session, catalog, subagents, onCreated }: Subagen
     setSuccess(null);
     const errors = validate();
     setFieldErrors(errors);
-    if (Object.keys(errors).length > 0) return;
+    if (Object.keys(errors).length > 0) {
+      if (errors.name) nameRef.current?.focus();
+      else if (errors.description) descriptionRef.current?.focus();
+      else if (errors.systemPrompt) promptRef.current?.focus();
+      else if (errors.model) modelRef.current?.focus();
+      else if (errors.tools) toolsFieldsetRef.current?.focus();
+      else if (errors.roles) rolesFieldsetRef.current?.focus();
+      return;
+    }
 
     setSubmitting(true);
     try {
@@ -169,6 +184,12 @@ export function SubagentForm({ session, catalog, subagents, onCreated }: Subagen
         </div>
       )}
 
+      {Object.keys(fieldErrors).length > 0 && (
+        <div className="alert alert-error" role="alert">
+          <p>Please fix the highlighted fields before creating the subagent.</p>
+        </div>
+      )}
+
       {success && (
         <div className="alert alert-success" role="status">
           <p>{success}</p>
@@ -181,6 +202,7 @@ export function SubagentForm({ session, catalog, subagents, onCreated }: Subagen
             Name
           </label>
           <input
+            ref={nameRef}
             id="sub-agent-name"
             type="text"
             value={name}
@@ -211,6 +233,7 @@ export function SubagentForm({ session, catalog, subagents, onCreated }: Subagen
             Model
           </label>
           <select
+            ref={modelRef}
             id="sub-agent-model"
             value={model}
             onChange={(event) => {
@@ -243,6 +266,7 @@ export function SubagentForm({ session, catalog, subagents, onCreated }: Subagen
             Description
           </label>
           <input
+            ref={descriptionRef}
             id="sub-agent-description"
             type="text"
             value={description}
@@ -266,6 +290,7 @@ export function SubagentForm({ session, catalog, subagents, onCreated }: Subagen
             System prompt
           </label>
           <textarea
+            ref={promptRef}
             id="sub-agent-prompt"
             rows={5}
             value={systemPrompt}
@@ -285,7 +310,9 @@ export function SubagentForm({ session, catalog, subagents, onCreated }: Subagen
         </div>
 
         <fieldset
+          ref={toolsFieldsetRef}
           className="field field-wide"
+          tabIndex={-1}
           aria-describedby={fieldErrors.tools ? "sub-tools-error" : undefined}
         >
           <legend>Tools</legend>
@@ -339,7 +366,14 @@ export function SubagentForm({ session, catalog, subagents, onCreated }: Subagen
           )}
         </fieldset>
 
-        <fieldset className="field" aria-describedby="sub-roles-hint">
+        <fieldset
+          ref={rolesFieldsetRef}
+          className="field"
+          tabIndex={-1}
+          aria-describedby={
+            fieldErrors.roles ? "sub-roles-hint sub-roles-error" : "sub-roles-hint"
+          }
+        >
           <legend>Share with roles</legend>
           {userRoles.length === 0 ? (
             <p className="muted small">You have no roles. The subagent will be private.</p>
@@ -377,7 +411,11 @@ export function SubagentForm({ session, catalog, subagents, onCreated }: Subagen
                   ? "None selected = private (only you can use it)."
                   : `Shared with: ${selectedRoles.join(", ")}.`}
           </p>
-          {fieldErrors.roles && <p className="field-error">{fieldErrors.roles}</p>}
+          {fieldErrors.roles && (
+            <p id="sub-roles-error" className="field-error">
+              {fieldErrors.roles}
+            </p>
+          )}
         </fieldset>
 
         <fieldset className="field">
