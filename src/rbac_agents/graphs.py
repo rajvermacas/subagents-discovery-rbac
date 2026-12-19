@@ -22,7 +22,7 @@ from langchain_core.runnables import RunnableConfig
 from langgraph_sdk.runtime import ServerRuntime
 
 from rbac_agents.auth import SUBAGENT_GRAPH
-from rbac_agents.catalog import DEFAULT_MODEL, TOOLS
+from rbac_agents.catalog import DEFAULT_MODEL, TOOLS, SubagentRuleError, tools_for
 from rbac_agents.llm import chat_model
 from rbac_agents.server_client import auth_headers, client_as
 
@@ -61,9 +61,14 @@ async def make_orchestrator(config: RunnableConfig, runtime: ServerRuntime):
     visible = await client.assistants.search(graph_id=SUBAGENT_GRAPH, limit=1000)
     owned = (a for a in visible if a["metadata"].get("owner"))  # skip the system default
 
+    roles = list(user.permissions)
     subagents: list[SubAgent | AsyncSubAgent] = []
     for name, a in _unique_names(owned):
         spec = a["context"]
+        try:
+            tools = tools_for(spec["tools"], roles)
+        except SubagentRuleError:
+            continue  # caller's current roles no longer allow this subagent's tools
         if a["metadata"].get("mode") == "async":
             subagents.append(
                 AsyncSubAgent(
@@ -80,7 +85,7 @@ async def make_orchestrator(config: RunnableConfig, runtime: ServerRuntime):
                     description=spec["description"],
                     system_prompt=spec["system_prompt"],
                     model=chat_model(spec["model"], session),
-                    tools=[TOOLS[t].tool for t in spec["tools"]],
+                    tools=tools,
                 )
             )
     return create_deep_agent(
@@ -106,8 +111,12 @@ async def make_subagent(config: RunnableConfig, runtime: ServerRuntime):
     spec = assistant.get("context") or {}
     if not spec.get("system_prompt"):
         raise ValueError("this assistant has no subagent spec; run a created subagent by its assistant_id")
+    try:
+        tools = tools_for(spec["tools"], list(user.permissions))
+    except SubagentRuleError as exc:
+        raise PermissionError(str(exc)) from exc
     return create_agent(
         model=chat_model(spec["model"], session),
-        tools=[TOOLS[t].tool for t in spec["tools"]],
+        tools=tools,
         system_prompt=spec["system_prompt"],
     )

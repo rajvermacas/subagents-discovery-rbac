@@ -9,7 +9,7 @@ interface MessageBubbleProps {
 export function MessageBubble({ message, targetLabel }: MessageBubbleProps) {
   if (message.role === "user") {
     return (
-      <li className="message message-user">
+      <li className="message message-user" aria-label="Your message">
         <div className="message-meta">You</div>
         <div className="bubble bubble-user">{message.content}</div>
       </li>
@@ -21,7 +21,7 @@ export function MessageBubble({ message, targetLabel }: MessageBubbleProps) {
   const hasError = Boolean(message.error);
 
   return (
-    <li className="message message-assistant">
+    <li className="message message-assistant" aria-label={`${targetLabel} message`}>
       <div className="message-meta">
         {targetLabel}
         {message.streaming ? " · replying…" : ""}

@@ -77,6 +77,9 @@ async def create_subagent(ctx: Auth.types.AuthContext, value: Auth.types.on.assi
     stored = value.setdefault("metadata", {})
     stored.clear()
     stored.update(owner=user.identity, roles=metadata["roles"], mode=metadata["mode"])
+    # No filter is returned: client-supplied assistant_id / if_exists are
+    # rejected by `routes.GuardMiddleware` (a create filter deadlocks the dev
+    # server's storage process).
 
 
 async def _name_taken(user: Auth.types.BaseUser, name: str) -> bool:
@@ -104,23 +107,40 @@ async def update_subagent(ctx: Auth.types.AuthContext, value: dict):
 # --- Threads and runs -------------------------------------------------------
 
 
+def _stamp_owner(metadata: dict | None, user: Auth.types.BaseUser) -> None:
+    """Force `owner` to the caller, in place (the server keeps these dicts)."""
+    if metadata is not None:
+        metadata["owner"] = user.identity
+
+
 @auth.on.threads.create
 async def create_thread(ctx: Auth.types.AuthContext, value: Auth.types.on.threads.create.value):
-    metadata = value.setdefault("metadata", {})
-    metadata["owner"] = ctx.user.identity
+    _stamp_owner(value.setdefault("metadata", {}), ctx.user)
     return {"owner": ctx.user.identity}
 
 
 @auth.on.threads.create_run
 async def create_run(ctx: Auth.types.AuthContext, value: Auth.types.on.threads.create_run.value):
+    # A run with if_not_exists="create" makes its thread from the run metadata
+    # and config.metadata without calling create_thread, so stamp both.
     # Run-level context/config cannot change a subagent: `make_subagent` loads
     # the spec from the stored assistant, and the orchestrator ignores both.
+    _stamp_owner(value.setdefault("metadata", {}), ctx.user)
+    config_metadata = ((value.get("kwargs") or {}).get("config") or {}).get("metadata")
+    _stamp_owner(config_metadata, ctx.user)
+    return {"owner": ctx.user.identity}
+
+
+@auth.on.threads.update
+async def update_thread(ctx: Auth.types.AuthContext, value: Auth.types.on.threads.update.value):
+    # Metadata patches merge into the thread, so `owner` must not change.
+    if value.get("metadata"):
+        _stamp_owner(value["metadata"], ctx.user)
     return {"owner": ctx.user.identity}
 
 
 @auth.on.threads.read
 @auth.on.threads.search
-@auth.on.threads.update
 @auth.on.threads.delete
 async def own_threads(ctx: Auth.types.AuthContext, value: dict) -> Auth.types.FilterType:
     return {"owner": ctx.user.identity}

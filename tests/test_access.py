@@ -206,3 +206,74 @@ def test_dev_login_issues_valid_token():
     assert r.status_code == 200
     assert r.json()["user"]["roles"] == ["hr"]
     assert httpx.post(f"{URL}/dev/login", json={"user_id": "mallory"}).status_code == 404
+
+
+# --- regressions from the DeepSeek backend review -------------------------------
+
+
+def _headers(user_id: str) -> dict[str, str]:
+    return {"Authorization": f"Bearer {token(user_id)}"}
+
+
+async def test_create_with_existing_id_does_not_return_others_assistant():
+    a = await create("alice")
+    r = httpx.post(
+        f"{URL}/assistants",
+        headers=_headers("bob"),
+        json={
+            "assistant_id": a["assistant_id"],
+            "if_exists": "do_nothing",
+            "graph_id": "subagent",
+            "name": unique("probe"),
+            "context": {"description": "d", "system_prompt": "p", "tools": []},
+            "metadata": {"roles": [], "mode": "blocking"},
+        },
+    )
+    assert r.status_code == 400
+    assert "Be brief." not in r.text
+
+
+def test_internal_dev_routes_are_blocked():
+    for method, path in [("POST", "/internal/truncate"), ("GET", "/internal/debug/thread/x")]:
+        assert httpx.request(method, f"{URL}{path}", timeout=5).status_code == 404
+
+
+async def test_implicit_thread_creation_cannot_forge_owner():
+    a = await create("alice")
+    tid = str(uuid.uuid4())
+    r = httpx.post(
+        f"{URL}/threads/{tid}/runs",
+        headers=_headers("alice"),
+        json={
+            "assistant_id": a["assistant_id"],
+            "if_not_exists": "create",
+            "metadata": {"owner": "bob"},
+            "config": {"metadata": {"owner": "bob"}},
+            "input": {"messages": []},
+        },
+    )
+    assert r.status_code == 200
+    assert httpx.get(f"{URL}/threads/{tid}", headers=_headers("bob")).status_code == 404
+    assert httpx.get(f"{URL}/threads/{tid}", headers=_headers("alice")).status_code == 200
+
+
+async def test_thread_update_cannot_change_owner():
+    t = await client("alice").threads.create()
+    tid = t["thread_id"]
+    r = httpx.patch(f"{URL}/threads/{tid}", headers=_headers("alice"), json={"metadata": {"owner": "bob", "x": "1"}})
+    assert r.status_code == 200
+    assert r.json()["metadata"]["owner"] == "alice"
+    assert httpx.get(f"{URL}/threads/{tid}", headers=_headers("bob")).status_code == 404
+
+
+async def test_owner_who_lost_role_cannot_run_role_tool():
+    a = await create("xavier", tools=["finance_ledger_query"], roles=["finance"])
+    demoted = get_client(url=URL, headers={"Authorization": f"Bearer {mint('xavier', 'Xavier', ())}"})
+    thread = await demoted.threads.create()
+    run = await demoted.runs.create(
+        thread["thread_id"], a["assistant_id"],
+        input={"messages": [{"role": "user", "content": "Call finance_ledger_query for Q1."}]},
+    )
+    await demoted.runs.join(thread["thread_id"], run["run_id"])
+    final = await demoted.runs.get(thread["thread_id"], run["run_id"])
+    assert final["status"] == "error"

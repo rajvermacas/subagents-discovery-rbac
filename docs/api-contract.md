@@ -32,6 +32,8 @@ the UI never filters for security, only for convenience.
 ### Subagents = assistants of graph `subagent`
 
 - **List visible:** `client.assistants.search({ graphId: "subagent", limit: 100 })`.
+  The result also contains the server's default `subagent` assistant
+  (`metadata.created_by === "system"`, no `owner`); skip it, it is not a subagent.
   Returns only subagents the user owns or that are shared with one of their roles.
 - **Create:**
   ```ts

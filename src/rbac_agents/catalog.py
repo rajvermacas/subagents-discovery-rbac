@@ -155,3 +155,18 @@ def validate_subagent(
         "model": model,
         "tools": list(dict.fromkeys(tools)),
     }
+
+
+def tools_for(tool_names: list[str], user_roles: tuple[str, ...] | list[str]) -> list[BaseTool]:
+    """Resolve a stored spec's tools for the current caller. Roles are checked
+    again at run time because the caller's token roles can change after creation.
+    Raises `SubagentRuleError` if any tool is unknown or not allowed."""
+    tools = []
+    for name in tool_names:
+        entry = TOOLS.get(name)
+        if entry is None:
+            raise SubagentRuleError(f"unknown tool {name!r}")
+        if entry.required_role is not None and entry.required_role not in user_roles:
+            raise SubagentRuleError(f"tool {name!r} requires role {entry.required_role!r}")
+        tools.append(entry.tool)
+    return tools

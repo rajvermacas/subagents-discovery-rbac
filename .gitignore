@@ -5,3 +5,5 @@ __pycache__/
 .dev-keys/
 node_modules/
 ui/dist/
+ui/test-results/
+ui/playwright-report/

@@ -29,6 +29,20 @@ cd ui
 npm run build
 ```
 
+## E2E tests
+
+With the backend running on **http://127.0.0.1:2024**:
+
+```sh
+cd ui
+npx playwright install chromium
+npm run e2e
+```
+
+Playwright starts (or reuses) the Vite dev server on port 5173. The chat smoke
+test uses the real LLM and waits up to 120 seconds for a reply.
+
+
 ## Notes
 
 - All backend calls live in `src/api.ts`. The LangGraph SDK client uses
