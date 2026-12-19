@@ -64,6 +64,9 @@ the UI never filters for security, only for convenience.
   ```
   Do not send `config` or `context` on runs; the server rejects them.
 - A thread is used with one target (deep agent or one subagent) for its lifetime.
+- Message `content` may be a string or an array of content blocks (the model
+  uses the Responses API). Render blocks with `type: "text"` (field `text`);
+  ignore `type: "reasoning"` blocks.
 
 ### Errors
 

@@ -106,6 +106,22 @@ the local dev server.
 - `ui/`: React + Vite + TypeScript chat and subagent manager. Dev server proxies
   `/api` to the Agent Server at `http://127.0.0.1:2024`.
 
+## Running
+
+- Server: `uv run langgraph dev --no-browser --port 2024` (needs `OPENCODE_API_KEY` in `.env`).
+- Access tests (server must be running, no LLM calls): `uv run pytest -q tests`.
+- UI: `cd ui && npm install && npm run dev` (http://localhost:5173).
+
+## Gotchas found while building
+
+- OpenCode Go needs an `x-opencode-session` header per conversation (`llm.py`).
+- Muse Ember must be called through the Responses API (`use_responses_api=True`);
+  chat completions rejects the named messages agents produce.
+- Auth handlers must mutate `value["metadata"]` / `value["context"]` in place;
+  reassigning the key is silently ignored.
+- `langgraph dev` lets `x-auth-scheme: langsmith` bypass custom auth unless
+  `auth.disable_studio_auth` is true (set in `langgraph.json`; tested).
+
 ## Conventions
 
 - Never commit `.env` or tokens.

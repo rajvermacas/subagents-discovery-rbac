@@ -1,0 +1,17 @@
+{
+  "dependencies": [
+    "."
+  ],
+  "graphs": {
+    "orchestrator": "./src/rbac_agents/graphs.py:make_orchestrator",
+    "subagent": "./src/rbac_agents/graphs.py:make_subagent"
+  },
+  "auth": {
+    "path": "./src/rbac_agents/auth.py:auth",
+    "disable_studio_auth": true
+  },
+  "http": {
+    "app": "./src/rbac_agents/routes.py:app"
+  },
+  "env": ".env"
+}
