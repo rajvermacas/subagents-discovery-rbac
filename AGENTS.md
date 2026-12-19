@@ -56,6 +56,13 @@ OpenAI-compatible endpoint `https://opencode.ai/inference/go/openai/v1`).
 | Code review | `deepseek-v4.1-flash` | high |
 | React UI builder (`ui/` only) | `deepseek-v4.1-flash` | high |
 
+Also available: the `agy` CLI with Gemini Helium (fast and strong), e.g.
+`agy -p "<prompt>" --model gemini-helium-high`. Use it for reviews and quick work.
+
+Never call the dev server's `/internal/*` routes (they are blocked, and one
+truncates the database), and never start, stop or restart the server from a
+worker; only the orchestrator does that.
+
 DeepSeek V4.1 Flash is slow; Muse Ember 1.1 is fast. Use Ember for anything
 that needs a quick turnaround (live tests, smoke checks, short probes); keep
 DeepSeek for reviews and larger builds.
