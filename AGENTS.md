@@ -54,6 +54,7 @@ OpenAI-compatible endpoint `https://opencode.ai/inference/go/openai/v1`).
 |---|---|---|
 | Deep agent and all subagents (the app) | `muse-ember-1.1` | high |
 | Code review | `deepseek-v4.1-flash` | high |
+| React UI builder (`ui/` only) | `deepseek-v4.1-flash` | high |
 | Live test driver | `muse-ember-1.1` | high |
 
 ## OpenCode CLI
@@ -97,6 +98,13 @@ Report each step with the HTTP status and the agent's reply."
 
 `--auto` lets Ember run shell commands without prompts. Use it only against
 the local dev server.
+
+## Layout
+
+- `docs/api-contract.md`: the only interface between backend and UI. Change it
+  first, then both sides.
+- `ui/`: React + Vite + TypeScript chat and subagent manager. Dev server proxies
+  `/api` to the Agent Server at `http://127.0.0.1:2024`.
 
 ## Conventions
 
