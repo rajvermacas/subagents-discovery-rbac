@@ -8,6 +8,7 @@ development.
 import json
 
 import jwt
+from starlette._utils import get_route_path
 from starlette.applications import Starlette
 from starlette.middleware import Middleware
 from starlette.requests import Request
@@ -62,28 +63,37 @@ class GuardMiddleware:
       existing assistant without the visibility filter, so reject them.
     """
 
+    MAX_CREATE_BODY = 1 << 20  # 1 MiB; a subagent spec is a few KB
+
     def __init__(self, app):
         self.app = app
 
     async def __call__(self, scope, receive, send):
         if scope["type"] != "http":
             return await self.app(scope, receive, send)
-        path = scope["path"].rstrip("/")
+        # Match routes the way Starlette does (strips any mount root_path).
+        path = get_route_path(scope).rstrip("/")
         if path == "/internal" or path.startswith("/internal/"):
             return await JSONResponse({"detail": "Not found"}, status_code=404)(scope, receive, send)
         if scope["method"] != "POST" or path != "/assistants":
             return await self.app(scope, receive, send)
 
-        chunks, more = [], True
+        chunks, size, more = [], 0, True
         while more:
             message = await receive()
-            chunks.append(message.get("body", b""))
+            if message["type"] == "http.disconnect":
+                return  # client went away; nothing to forward
+            chunk = message.get("body", b"")
+            size += len(chunk)
+            if size > self.MAX_CREATE_BODY:
+                return await JSONResponse({"detail": "request body too large"}, status_code=413)(scope, receive, send)
+            chunks.append(chunk)
             more = message.get("more_body", False)
         body = b"".join(chunks)
         try:
             payload = json.loads(body or b"{}")
-        except ValueError:
-            payload = None
+        except (ValueError, RecursionError):
+            return await JSONResponse({"detail": "invalid JSON body"}, status_code=400)(scope, receive, send)
         if isinstance(payload, dict) and ("assistant_id" in payload or "if_exists" in payload):
             detail = "assistant_id and if_exists cannot be set; the server assigns subagent ids"
             return await JSONResponse({"detail": detail}, status_code=400)(scope, receive, send)

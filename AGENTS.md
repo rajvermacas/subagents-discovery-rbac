@@ -138,6 +138,12 @@ the local dev server.
 - `langgraph dev` lets `x-auth-scheme: langsmith` bypass custom auth unless
   `auth.disable_studio_auth` is true (set in `langgraph.json`; tested).
 
+## Known limits
+
+- Async subagent runs authenticate with a short-lived service token minted
+  from the caller's roles (`server_client.SERVICE_TOKEN_TTL`, 15 min). A role
+  removed mid-task takes effect when that token expires, as with user tokens.
+
 ## Conventions
 
 - Never commit `.env` or tokens.

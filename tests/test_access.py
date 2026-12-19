@@ -277,3 +277,11 @@ async def test_owner_who_lost_role_cannot_run_role_tool():
     await demoted.runs.join(thread["thread_id"], run["run_id"])
     final = await demoted.runs.get(thread["thread_id"], run["run_id"])
     assert final["status"] == "error"
+
+
+def test_create_guard_rejects_oversized_and_deeply_nested_bodies():
+    h = {**_headers("alice"), "content-type": "application/json"}
+    big = httpx.post(f"{URL}/assistants", headers=h, content=b'{"x":"' + b"a" * (2 << 20) + b'"}', timeout=30)
+    assert big.status_code == 413
+    nested = httpx.post(f"{URL}/assistants", headers=h, content=b"[" * 10000 + b"]" * 10000, timeout=10)
+    assert nested.status_code == 400
