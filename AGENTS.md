@@ -140,6 +140,11 @@ the local dev server.
 
 ## Known limits
 
+- Name uniqueness is checked in the create auth handler, before the server
+  stores the record, so simultaneous creates can produce duplicate visible
+  names (found by a concurrency test). The deep agent gives each duplicate a
+  distinct handle (`graphs._unique_names`), so nothing breaks.
+
 - Async subagent runs authenticate with a short-lived service token minted
   from the caller's roles (`server_client.SERVICE_TOKEN_TTL`, 15 min). A role
   removed mid-task takes effect when that token expires, as with user tokens.

@@ -44,12 +44,14 @@ def _session_id(config: RunnableConfig) -> str:
 
 def _unique_names(assistants: Iterable[dict]) -> Iterable[tuple[str, dict]]:
     """Names are the deep agent's handle on a subagent. Creation rejects names the
-    creator can already see, but a later share can still collide: suffix the owner."""
+    creator can already see, but concurrent creates (the check runs before the
+    server stores the record) or a later share can still collide. Suffix
+    collisions with the id's tail (ids are time-ordered: the head is shared)."""
     seen: set[str] = set()
     for a in assistants:
         name = a["name"]
         if name in seen:
-            name = f"{name}-{a['metadata']['owner']}"
+            name = f"{name}-{a['assistant_id'].replace('-', '')[-8:]}"
         seen.add(name)
         yield name, a
 
