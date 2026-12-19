@@ -64,7 +64,7 @@ export interface ToolCallView {
 
 export interface UIMessage {
   id: string;
-  role: "user" | "assistant";
+  role: "user" | "assistant" | "notice";
   content: string;
   toolCalls: ToolCallView[];
   streaming?: boolean;

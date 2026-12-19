@@ -732,6 +732,23 @@ h3 {
   align-items: flex-start;
 }
 
+.message-notice {
+  align-items: center;
+}
+
+.system-notice {
+  display: inline-block;
+  padding: 4px 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface-alt);
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.4;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
 .message-meta {
   padding: 0 4px;
   color: var(--muted);

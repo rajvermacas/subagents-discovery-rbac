@@ -54,7 +54,7 @@ test("alice runs an async subagent from the deep agent and checks the task resul
 
     const startReply = await sendToDeepAgent(
       page,
-      `Start the async subagent named "${name}" on: how many annual leave days do employees get? Use start_async_task and return the task id without waiting for it.`,
+      `Start ${name} (async subagent) on: how many annual leave days do employees get? Use start_async_task and return the task id without waiting for it.`,
     );
     await expect(
       startReply.getByText("start_async_task", { exact: true }),
@@ -83,6 +83,26 @@ test("alice runs an async subagent from the deep agent and checks the task resul
       lastCheckReply!.getByText("check_async_task", { exact: true }),
     ).toBeVisible();
     await expect(lastCheckReply!).toContainText(/\b25\b/);
+
+    await page.reload();
+    const threads = page.getByRole("complementary", { name: "Chat threads" });
+    const threadButton = threads.getByRole("button", {
+      name: new RegExp(escapeRegExp(name)),
+    });
+    await expect(threadButton).toBeVisible();
+    await threadButton.click();
+    await expect(page.getByRole("heading", { name: "Deep agent" })).toBeVisible();
+
+    const userMessages = page.getByRole("listitem", { name: "Your message" });
+    await expect(
+      userMessages.filter({ hasText: "Check the async task result now" }).first(),
+    ).toBeVisible();
+    await expect(
+      userMessages.filter({ hasText: "<task-notification>" }),
+    ).toHaveCount(0);
+    await expect(
+      page.getByRole("listitem", { name: "System notice" }).filter({ hasText: name }).first(),
+    ).toBeVisible();
   } finally {
     await ensureLoggedOut(page);
     await login(page, "Alice");

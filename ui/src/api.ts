@@ -1,5 +1,11 @@
 import { Client, type Assistant, type Thread } from "@langchain/langgraph-sdk";
-import { compareTimestampsDesc, contentToText, historyToMessages, truncateThreadTitle } from "./messages";
+import {
+  compareTimestampsDesc,
+  contentToText,
+  historyToMessages,
+  isDeepAgentsNotificationMessage,
+  truncateThreadTitle,
+} from "./messages";
 import type {
   Catalog,
   CatalogTool,
@@ -365,7 +371,7 @@ function firstUserMessageText(values: unknown): string {
   for (const raw of values.messages) {
     if (!isRec(raw)) continue;
     const kind = String(raw.type ?? raw.role ?? "").toLowerCase();
-    if (kind === "human" || kind === "user") {
+    if ((kind === "human" || kind === "user") && !isDeepAgentsNotificationMessage(raw)) {
       const text = contentToText(raw.content).replace(/\s+/g, " ").trim();
       if (text) return text;
     }

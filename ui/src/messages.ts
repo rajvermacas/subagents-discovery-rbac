@@ -139,6 +139,17 @@ function kindOf(message: Rec): MsgKind {
   return "other";
 }
 
+function deepAgentsNotification(message: Rec): Rec | null {
+  const additional = isRec(message.additional_kwargs) ? message.additional_kwargs : null;
+  if (!additional) return null;
+  const notification = additional.deepagents_notification;
+  return isRec(notification) ? notification : null;
+}
+
+export function isDeepAgentsNotificationMessage(message: unknown): boolean {
+  return isRec(message) && deepAgentsNotification(message) !== null;
+}
+
 interface RawToolCall {
   id: string;
   name: string;
@@ -410,6 +421,24 @@ export function historyToMessages(values: unknown): UIMessage[] {
     const messageId = typeof message.id === "string" ? message.id : "";
 
     if (kind === "human") {
+      const notification = deepAgentsNotification(message);
+      if (notification) {
+        const agentName =
+          typeof notification.agent_name === "string" && notification.agent_name.trim()
+            ? notification.agent_name.trim()
+            : "unknown";
+        const status =
+          typeof notification.status === "string" && notification.status.trim()
+            ? notification.status.trim()
+            : "update";
+        out.push({
+          id: `${messageId || "notice"}-${index}`,
+          role: "notice",
+          content: `Async task ${agentName}: ${status}`,
+          toolCalls: [],
+        });
+        return;
+      }
       const text = contentToText(message.content);
       if (text) {
         out.push({

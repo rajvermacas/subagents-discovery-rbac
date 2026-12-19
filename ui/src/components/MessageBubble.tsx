@@ -8,6 +8,14 @@ interface MessageBubbleProps {
 }
 
 export function MessageBubble({ message, targetLabel }: MessageBubbleProps) {
+  if (message.role === "notice") {
+    return (
+      <li className="message message-notice" aria-label="System notice">
+        <span className="system-notice">{message.content}</span>
+      </li>
+    );
+  }
+
   if (message.role === "user") {
     return (
       <li className="message message-user" aria-label="Your message">
