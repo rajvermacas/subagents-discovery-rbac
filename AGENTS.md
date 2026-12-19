@@ -74,8 +74,13 @@ opencode run --archived --agent plan \
   "Review the uncommitted changes in this repo (run git diff and git diff --staged). \
 Focus on correctness and the security invariants in AGENTS.md. \
 Report each finding as file:line, the problem, and a concrete failing scenario. \
-Do not edit files."
+Do not edit files. \
+Time limit: finish the review and report within 15 minutes. If time runs short, \
+stop exploring and report what you have verified so far, most severe first."
 ```
+
+Every DeepSeek review prompt, whether spawned or delegated, must include the
+15-minute time limit sentence above.
 
 Treat findings as input: verify each one against the code before acting on it.
 
