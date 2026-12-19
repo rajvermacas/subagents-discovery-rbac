@@ -1,0 +1,10 @@
+{
+  "dependencies": ["."],
+  "graphs": {
+    "orchestrator": "./src/rbac_agents/graph.py:graph"
+  },
+  "auth": {
+    "path": "./src/rbac_agents/auth.py:auth"
+  },
+  "env": ".env"
+}
