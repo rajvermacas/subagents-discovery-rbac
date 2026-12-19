@@ -62,7 +62,7 @@ the UI never filters for security, only for convenience.
     streamMode: ["messages-tuple", "updates"],
   })
   ```
-  Do not send `config` or `context` on runs; the server rejects them.
+  Do not send `config` or `context` on runs; they never change a subagent.
 - A thread is used with one target (deep agent or one subagent) for its lifetime.
 - Message `content` may be a string or an array of content blocks (the model
   uses the Responses API). Render blocks with `type: "text"` (field `text`);

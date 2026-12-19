@@ -6,7 +6,7 @@ only from the token. The `@auth.on` handlers enforce:
 - Subagent access = owner OR shared with one of the user's roles.
 - Creation/sharing rules (`catalog.validate_subagent`); owner is stamped here.
 - Threads belong to their creator.
-- Runs cannot override an assistant's stored spec (no run-level context/config).
+- Runs only on the user's own threads; specs are read from the stored assistant.
 - Everything not explicitly handled is denied.
 """
 
@@ -113,14 +113,8 @@ async def create_thread(ctx: Auth.types.AuthContext, value: Auth.types.on.thread
 
 @auth.on.threads.create_run
 async def create_run(ctx: Auth.types.AuthContext, value: Auth.types.on.threads.create_run.value):
-    kwargs = value.get("kwargs") or {}
-    if kwargs.get("context"):
-        raise _error(400, "runs cannot set context; it comes from the assistant")
-    configurable = (kwargs.get("config") or {}).get("configurable") or {}
-    # deepagents links async-subagent runs to their parent with this key.
-    allowed = {"deepagents_parent"}
-    if any(k not in allowed and not k.startswith(("__", "langgraph_")) for k in configurable):
-        raise _error(400, "runs cannot set configurable values")
+    # Run-level context/config cannot change a subagent: `make_subagent` loads
+    # the spec from the stored assistant, and the orchestrator ignores both.
     return {"owner": ctx.user.identity}
 
 

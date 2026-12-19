@@ -91,12 +91,19 @@ async def make_orchestrator(config: RunnableConfig, runtime: ServerRuntime):
 
 
 async def make_subagent(config: RunnableConfig, runtime: ServerRuntime):
-    execution = runtime.execution_runtime
     session = _session_id(config)
-    if execution is None:
+    if runtime.execution_runtime is None:
         # State reads only need the graph's shape, not a specific spec.
         return create_agent(model=chat_model(DEFAULT_MODEL, session), tools=[t.tool for t in TOOLS.values()])
-    spec = execution.context or {}
+    # The spec always comes from the stored assistant, never from the run, so
+    # nothing a caller sends (context, config) can change prompt, model or tools.
+    # Reading it as the user also re-checks that the user may use it.
+    assistant_id = config.get("configurable", {}).get("assistant_id")
+    if not assistant_id:
+        raise ValueError("run has no assistant_id")
+    user = runtime.ensure_user()
+    assistant = await client_as(user.identity, user.display_name, list(user.permissions)).assistants.get(assistant_id)
+    spec = assistant.get("context") or {}
     if not spec.get("system_prompt"):
         raise ValueError("this assistant has no subagent spec; run a created subagent by its assistant_id")
     return create_agent(
