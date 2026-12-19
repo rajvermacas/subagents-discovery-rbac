@@ -276,7 +276,15 @@ function toSubagent(assistant: Assistant): Subagent {
 export async function listSubagents(token: string): Promise<Subagent[]> {
   const client = getClient(token);
   const assistants = await client.assistants.search({ graphId: "subagent", limit: 100 });
-  return assistants.map(toSubagent);
+  // The Agent Server also returns the graph's own system assistant (id "subagent",
+  // metadata.created_by === "system"); it is not a user-facing subagent.
+  return assistants
+    .filter(
+      (assistant) =>
+        assistant.assistant_id !== "subagent" &&
+        !(isRec(assistant.metadata) && assistant.metadata.created_by === "system"),
+    )
+    .map(toSubagent);
 }
 
 export async function createSubagent(
@@ -325,6 +333,9 @@ export async function listThreads(token: string): Promise<ThreadSummary[]> {
   const threads = await client.threads.search({ limit: 50 });
   return threads
     .map(toThreadSummary)
+    // Async subagent tasks create their own threads (no `target`); those are
+    // internal to the deep agent, not user conversations.
+    .filter((t) => t.target !== "")
     .sort((a, b) => (b.updatedAt || "").localeCompare(a.updatedAt || ""));
 }
 

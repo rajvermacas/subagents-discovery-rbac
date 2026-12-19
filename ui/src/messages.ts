@@ -176,6 +176,7 @@ export interface StreamAccumulator {
   toolCalls: ToolCallView[];
   error: string | null;
   tokensReceived: boolean;
+  tokenMessageIds: Set<string>;
   lastAiMessageId: string;
   seenFallbackIds: Set<string>;
 }
@@ -186,6 +187,7 @@ export function createAccumulator(): StreamAccumulator {
     toolCalls: [],
     error: null,
     tokensReceived: false,
+    tokenMessageIds: new Set<string>(),
     lastAiMessageId: "",
     seenFallbackIds: new Set<string>(),
   };
@@ -197,7 +199,10 @@ function appendAiText(acc: StreamAccumulator, messageId: string, text: string, f
     if (acc.lastAiMessageId && messageId && acc.lastAiMessageId !== messageId && acc.content) {
       acc.content += "\n\n";
     }
-    if (messageId) acc.lastAiMessageId = messageId;
+    if (messageId) {
+      acc.lastAiMessageId = messageId;
+      acc.tokenMessageIds.add(messageId);
+    }
     acc.content += text;
     acc.tokensReceived = true;
   } else {
@@ -217,7 +222,10 @@ function applyFullMessage(acc: StreamAccumulator, message: Rec): void {
   if (kind === "ai") {
     const messageId = typeof message.id === "string" ? message.id : "";
     const text = contentToText(message.content);
-    if (!acc.tokensReceived && text) {
+    const tokensForMessage = messageId
+      ? acc.tokenMessageIds.has(messageId)
+      : acc.tokensReceived;
+    if (!tokensForMessage && text) {
       appendAiText(acc, messageId, text, false);
     }
     for (const call of extractToolCalls(message, messageId || nextId("ai"))) {
@@ -280,10 +288,14 @@ function applyStreamError(acc: StreamAccumulator, data: unknown): void {
   if (typeof data === "string") {
     detail = data;
   } else if (isRec(data)) {
+    const rawError = data.error;
+    const errorText = isRec(rawError)
+      ? contentToText(rawError.detail) || contentToText(rawError.message) || safeStringify(rawError)
+      : contentToText(rawError);
     detail =
       contentToText(data.detail) ||
       contentToText(data.message) ||
-      contentToText(data.error) ||
+      errorText ||
       safeStringify(data);
   }
   acc.error = detail || "The run failed.";
