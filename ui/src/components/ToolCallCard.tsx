@@ -1,3 +1,4 @@
+import ReactMarkdown from "react-markdown";
 import { formatValue } from "../messages";
 import type { ToolCallView } from "../types";
 
@@ -30,8 +31,12 @@ export function ToolCallCard({ toolCall }: ToolCallCardProps) {
             <p className="muted small tool-pending">
               {status === "running" ? "Waiting for result…" : "(no result)"}
             </p>
+          ) : result === "" ? (
+            <p className="muted small tool-pending">(empty)</p>
           ) : (
-            <pre className="tool-pre">{result === "" ? "(empty)" : result}</pre>
+            <div className="tool-markdown message-markdown">
+              <ReactMarkdown>{result}</ReactMarkdown>
+            </div>
           )}
         </div>
       </div>

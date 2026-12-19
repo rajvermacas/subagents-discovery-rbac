@@ -21,7 +21,7 @@ type Conversation =
 function targetLabelFor(target: string, subagents: Subagent[]): string {
   if (target === "orchestrator") return "Deep agent";
   if (!target) return "Unknown target";
-  return subagents.find((s) => s.assistantId === target)?.name ?? target;
+  return subagents.find((s) => s.assistantId === target)?.name ?? "Deleted subagent";
 }
 
 function sortThreads(list: ThreadSummary[]): ThreadSummary[] {

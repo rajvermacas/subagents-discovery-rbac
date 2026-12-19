@@ -14,7 +14,7 @@ interface ThreadSidebarProps {
 function targetLabelFor(target: string, subagents: Subagent[]): string {
   if (target === "orchestrator") return "Deep agent";
   if (!target) return "Unknown target";
-  return subagents.find((s) => s.assistantId === target)?.name ?? target;
+  return subagents.find((s) => s.assistantId === target)?.name ?? "Deleted subagent";
 }
 
 function formatTime(iso: string): string {

@@ -986,6 +986,16 @@ h3 {
   margin: 0;
 }
 
+.tool-markdown {
+  padding: 8px 10px;
+  border: 1px solid var(--border-soft);
+  border-radius: 6px;
+  background: #f6f8fb;
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
 .inline-error {
   margin-top: 10px;
   padding: 8px 10px;
