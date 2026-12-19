@@ -33,10 +33,12 @@ function apiBase(): string {
 
 export const UNAUTHORIZED_EVENT = "subagent-rbac:unauthorized";
 
-function notifyUnauthorized(): void {
-  clearSession();
+function notifyUnauthorized(token: string): void {
+  if (loadSession()?.token === token) {
+    clearSession();
+  }
   if (typeof window !== "undefined") {
-    window.dispatchEvent(new Event(UNAUTHORIZED_EVENT));
+    window.dispatchEvent(new CustomEvent(UNAUTHORIZED_EVENT, { detail: { token } }));
   }
 }
 
@@ -47,11 +49,33 @@ function getClient(token: string): Client {
     callerOptions: {
       fetch: async (...args: Parameters<typeof fetch>) => {
         const response = await fetch(...args);
-        if (response.status === 401) notifyUnauthorized();
+        if (response.status === 401) notifyUnauthorized(token);
         return response;
       },
     },
   });
+}
+
+function tokenFromRequestInit(init?: RequestInit): string | null {
+  const headers = init?.headers;
+  if (!headers) return null;
+  let authorization: string | null = null;
+  if (headers instanceof Headers) {
+    authorization = headers.get("Authorization");
+  } else if (Array.isArray(headers)) {
+    const pair = headers.find(([name]) => name.toLowerCase() === "authorization");
+    authorization = pair ? pair[1] : null;
+  } else {
+    for (const [name, value] of Object.entries(headers)) {
+      if (name.toLowerCase() === "authorization" && typeof value === "string") {
+        authorization = value;
+        break;
+      }
+    }
+  }
+  if (!authorization) return null;
+  const match = authorization.match(/^Bearer\s+(.+)$/i);
+  return match ? match[1].trim() || null : null;
 }
 
 /* -------------------------------------------------------------------------- */
@@ -175,6 +199,7 @@ export function errorDetail(error: unknown): string {
 }
 
 async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
+  const token = tokenFromRequestInit(init);
   let response: Response;
   try {
     response = await fetch(`${apiBase()}${path}`, init);
@@ -182,7 +207,7 @@ async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
     const message = error instanceof Error ? error.message : String(error);
     throw new Error(`Network request to ${path} failed: ${message}`);
   }
-  if (response.status === 401) notifyUnauthorized();
+  if (response.status === 401 && token) notifyUnauthorized(token);
 
   const text = await response.text();
   let parsed: unknown;
@@ -363,21 +388,23 @@ export async function listThreads(token: string): Promise<ThreadSummary[]> {
   const client = getClient(token);
   const pageSize = 50;
   const maxPages = 10;
-  const visible: ThreadSummary[] = [];
+  const visible = new Map<string, ThreadSummary>();
   for (let pageIndex = 0; pageIndex < maxPages; pageIndex += 1) {
     const page = await client.threads.search({
       limit: pageSize,
       offset: pageIndex * pageSize,
+      sortBy: "updated_at",
+      sortOrder: "desc",
     });
     for (const thread of page) {
       const summary = toThreadSummary(thread);
       // Async subagent tasks create their own threads (no `target`); those
       // are internal to the deep agent, not user conversations.
-      if (summary.target !== "") visible.push(summary);
+      if (summary.target !== "") visible.set(summary.id, summary);
     }
-    if (page.length < pageSize || visible.length >= pageSize) break;
+    if (page.length < pageSize || visible.size >= pageSize) break;
   }
-  return visible
+  return Array.from(visible.values())
     .sort((a, b) => compareTimestampsDesc(a.updatedAt, b.updatedAt))
     .slice(0, pageSize);
 }

@@ -20,6 +20,8 @@ export default function App() {
   const [subagentsLoading, setSubagentsLoading] = useState(false);
   const [subagentsError, setSubagentsError] = useState<string | null>(null);
   const requestRef = useRef(0);
+  const sessionTokenRef = useRef<string | null>(session?.token ?? null);
+  sessionTokenRef.current = session?.token ?? null;
 
   const refreshSubagents = useCallback(async (): Promise<void> => {
     if (!session) return;
@@ -49,8 +51,11 @@ export default function App() {
   }, [session, refreshSubagents]);
 
   useEffect(() => {
-    function handleUnauthorized() {
+    function handleUnauthorized(event: Event) {
+      const token = (event as CustomEvent<{ token?: string }>).detail?.token;
+      if (!token || token !== sessionTokenRef.current) return;
       requestRef.current += 1;
+      sessionTokenRef.current = null;
       setSession(null);
       setView("chat");
       setSubagents([]);
@@ -62,12 +67,14 @@ export default function App() {
   }, []);
 
   function handleLogin(next: Session) {
+    sessionTokenRef.current = next.token;
     saveSession(next);
     setView("chat");
     setSession(next);
   }
 
   function handleLogout() {
+    sessionTokenRef.current = null;
     clearSession();
     setSession(null);
     setView("chat");

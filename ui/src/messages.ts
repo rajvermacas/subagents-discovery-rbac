@@ -67,10 +67,16 @@ function safeStringify(value: unknown): string {
 /** Extract readable error text from string or structured error payloads. */
 function errorToText(value: unknown): string {
   if (typeof value === "string") return value.trim();
-  if (value == null) return "";
+  if (value == null || value === false) return "";
   if (typeof value === "number" || typeof value === "boolean") return String(value);
   if (isRec(value)) {
-    for (const key of ["detail", "message", "text", "error", "msg"]) {
+    if (Object.keys(value).length === 0) return "";
+    const keys = ["detail", "message", "text", "error", "msg"];
+    for (const key of keys) {
+      const inner = value[key];
+      if (typeof inner === "string" && inner.trim()) return inner.trim();
+    }
+    for (const key of keys) {
       const inner = value[key];
       if (inner != null) {
         const text = errorToText(inner);
@@ -80,6 +86,7 @@ function errorToText(value: unknown): string {
     return safeStringify(value);
   }
   if (Array.isArray(value)) {
+    if (value.length === 0) return "";
     const text = contentToText(value).trim();
     return text || safeStringify(value);
   }
@@ -306,11 +313,8 @@ function applyUpdates(acc: StreamAccumulator, data: unknown): void {
   if (!isRec(data)) return;
   for (const [node, value] of Object.entries(data)) {
     if (node === "__error__" || node === "error") {
-      if (typeof value === "string" && value) acc.error = value;
-      else if (isRec(value)) {
-        const detail = errorToText(value.detail) || errorToText(value.message);
-        if (detail) acc.error = detail;
-      }
+      const detail = errorToText(value);
+      if (detail) acc.error = detail;
       continue;
     }
     if (!isRec(value)) continue;

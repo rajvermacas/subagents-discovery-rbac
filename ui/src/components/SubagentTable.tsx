@@ -48,12 +48,12 @@ export function SubagentTable({
   }, [deletingId, notice, subagents]);
 
   useEffect(() => {
-    if (deletingId !== null) return;
+    if (deletingId !== null || loading) return;
     const restoreId = restoreDeleteIdRef.current;
     if (!restoreId) return;
     restoreDeleteIdRef.current = null;
     deleteButtonRefs.current[restoreId]?.focus();
-  }, [deletingId]);
+  }, [deletingId, loading]);
 
   function cancelConfirm(assistantId: string) {
     restoreDeleteIdRef.current = assistantId;

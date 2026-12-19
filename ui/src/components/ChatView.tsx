@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { errorDetail, listThreads } from "../api";
-import { compareTimestampsDesc, truncateThreadTitle } from "../messages";
+import { compareTimestampsDesc, timestampMs, truncateThreadTitle } from "../messages";
 import type { Session, Subagent, ThreadSummary } from "../types";
 import { ChatThread } from "./ChatThread";
 import { TargetPicker } from "./TargetPicker";
@@ -34,13 +34,21 @@ interface ThreadOverlay {
   patch?: { updatedAt?: string; title?: string };
 }
 
-function applyPatch(thread: ThreadSummary, patch?: ThreadOverlay["patch"]): ThreadSummary {
+function applyPatch(
+  thread: ThreadSummary,
+  patch: ThreadOverlay["patch"],
+  fromServer: boolean,
+): ThreadSummary {
   if (!patch) return thread;
-  return {
-    ...thread,
-    updatedAt: patch.updatedAt ?? thread.updatedAt,
-    title: patch.title ?? thread.title,
-  };
+  let next = thread;
+  if (patch.updatedAt && timestampMs(patch.updatedAt) > timestampMs(thread.updatedAt)) {
+    next = { ...next, updatedAt: patch.updatedAt };
+  }
+  if (patch.title) {
+    const serverHasTitle = fromServer && thread.title !== thread.id.slice(-6);
+    if (!serverHasTitle) next = { ...next, title: patch.title };
+  }
+  return next;
 }
 
 export function ChatView({
@@ -74,14 +82,13 @@ export function ChatView({
         threadOverlayRef.current = new Map();
         const merged = new Map(list.map((thread) => [thread.id, thread]));
         for (const [id, local] of overlay) {
-          if (local.seq <= requestSeq) continue;
           const fetched = merged.get(id);
           if (fetched) {
-            merged.set(id, applyPatch(local.createdThread ?? fetched, local.patch));
-          } else if (local.createdThread) {
+            merged.set(id, applyPatch(fetched, local.patch, true));
+          } else if (local.createdThread && local.seq > requestSeq) {
             // Only threads created locally while this fetch was in flight are
             // preserved; server omissions (deletes/evictions) stay removed.
-            merged.set(id, applyPatch(local.createdThread, local.patch));
+            merged.set(id, applyPatch(local.createdThread, local.patch, false));
           }
         }
         setThreads(sortThreads(Array.from(merged.values())));
